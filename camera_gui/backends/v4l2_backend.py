@@ -76,9 +76,10 @@ class V4l2Backend(CameraBackend):
         w, h = self._effective_size()
         self._cap.set_format(w, h, self.pixel_format)
 
-        # Push the initial control state to the sensor. set_fps matters: the
-        # driver's frame_rate control defaults to 0 (very low), so without this
-        # the sensor free-runs slowly until the user nudges Target FPS.
+        # Push the initial control state to the sensor. fps 0 (the default)
+        # writes frame_rate=0, i.e. free-run as fast as the ROI allows. An
+        # explicit fps is clamped to the mode's max_framerate (416.84 fps here),
+        # which is why writing e.g. 97 then 800 on open capped capture at ~417.
         self.set_exposure(self.config.exposure_us)
         self.set_gain(self.config.gain)
         self.set_fps(self.config.fps)
@@ -116,9 +117,10 @@ class V4l2Backend(CameraBackend):
         self._set_ctrl(self.CONTROL_NAMES["gain"], int(round(gain)))
 
     #: The 'frame_rate' control is expressed in fps x this factor. Confirmed on
-    #: this rig: control max 42050 == 42.05 fps. The driver also CLAMPS to the
-    #: mode's max_framerate, so until the device tree is reflashed you can't
-    #: request more than ~42 fps regardless of ROI.
+    #: this rig. The driver CLAMPS any non-zero value to the mode's
+    #: max_framerate (416840 == 416.84 fps, the same for every ROI height and
+    #: binning), so an explicit request can't exceed ~417 fps. frame_rate=0
+    #: lets the sensor run at its ROI-limited maximum (~770 fps at 608x104).
     FRAME_RATE_FACTOR = 1000
 
     def set_fps(self, fps: float) -> None:

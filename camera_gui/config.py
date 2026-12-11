@@ -39,7 +39,7 @@ class CameraConfig:
 
     roi: ROI = field(default_factory=ROI)
     binning: int = 1               # 1 = none, 2 = 2x2
-    fps: float = 97.0
+    fps: float = 0.0               # 0 = let the sensor run at its max for the ROI
     exposure_us: int = 1000        # exposure time in microseconds
     gain: float = 1.0              # analog gain (multiplier or dB per backend)
     trigger: TriggerMode = TriggerMode.FREERUN
@@ -64,6 +64,6 @@ class AppConfig:
     # driver when it opens the device.
     width_range: tuple[int, int, int] = (608, 2464, 32)     # min, max, step
     height_range: tuple[int, int, int] = (32, 2064, 8)
-    fps_range: tuple[float, float] = (1.0, 1000.0)
+    fps_range: tuple[float, float] = (0.0, 1000.0)    # 0 = Max
     exposure_range: tuple[int, int] = (10, 33000)            # microseconds
     gain_range: tuple[float, float] = (1.0, 16.0)

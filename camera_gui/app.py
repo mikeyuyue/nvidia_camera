@@ -20,6 +20,8 @@ def build_config(argv=None) -> AppConfig:
                    help="decimated preview rate; capture runs at full rate")
     p.add_argument("--aa-sigma", type=float, default=1.0,
                    help="preview anti-alias Gaussian sigma in px (default 1; 0 = off)")
+    p.add_argument("--fps", type=float, default=0.0,
+                   help="target capture fps; 0 (default) = sensor max for the ROI")
     p.add_argument("--ring-size", type=int, default=256,
                    help="frames kept in the in-memory ring buffer")
     p.add_argument("--record-dir", default="recordings")
@@ -34,6 +36,7 @@ def build_config(argv=None) -> AppConfig:
         ring_size=args.ring_size,
         record_dir=args.record_dir,
     )
+    cfg.camera.fps = args.fps
     return cfg
 
 

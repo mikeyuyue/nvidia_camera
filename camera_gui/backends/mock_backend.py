@@ -67,7 +67,7 @@ class MockBackend(CameraBackend):
                 time.sleep(wait)
         else:
             # Free-run: pace to the configured fps.
-            period = 1.0 / max(self.config.fps, 1e-3)
+            period = 1.0 / (self.config.fps if self.config.fps > 0 else 1000.0)
             now = time.perf_counter()
             if self._next_due > now:
                 sleep = min(self._next_due - now, timeout)

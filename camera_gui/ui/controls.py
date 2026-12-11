@@ -78,6 +78,10 @@ class ControlPanel(QWidget):
         self.sp_fps.setDecimals(1)
         self.sp_fps.setValue(cam.fps)
         self.sp_fps.setSuffix(" fps")
+        # 0 writes frame_rate=0, which lets the sensor free-run as fast as the
+        # ROI allows. Any explicit value is clamped by the driver to the mode's
+        # max_framerate (416.84 fps on this rig), whatever the ROI.
+        self.sp_fps.setSpecialValueText("Max (sensor limit)")
         self.sp_fps.valueChanged.connect(self.fpsChanged)
         acq_form.addRow("Target FPS", self.sp_fps)
         root.addWidget(acq)

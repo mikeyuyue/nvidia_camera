@@ -143,7 +143,9 @@ class MainWindow(QMainWindow):
                 "gain": cam.gain,
                 "trigger": cam.trigger.value,
             }
-            base = self.recorder.start(fmt, meta, fps=cam.fps)
+            # fps 0 means "sensor max": tag the file with the measured rate.
+            fps = cam.fps if cam.fps > 0 else (self.capture.stats().capture_fps or 30.0)
+            base = self.recorder.start(fmt, meta, fps=fps)
             self._status.setText(f"Recording → {base}")
         else:
             stats = self.recorder.stop()
