@@ -137,9 +137,9 @@ class V4l2Backend(CameraBackend):
 
     def set_binning(self, factor: int) -> None:
         self.config.binning = int(factor)
-        # 'binning_mode' is a runtime VC MIPI control (0..7). We map the UI's
-        # 1x/2x to indices 0/1 — confirm the index→factor mapping for your
-        # module's mode table.
+        # 'binning_mode' is a runtime VC MIPI control. Measured on this rig:
+        # 0 = none, 1 = 2x2 (608x104 goes 417 -> 794 fps); 2 and 3 are
+        # refused by the driver ("Operation not permitted").
         index = 0 if factor <= 1 else 1
         self._set_ctrl(self.CONTROL_NAMES["binning"], index)
         self._reapply_format()
@@ -157,6 +157,10 @@ class V4l2Backend(CameraBackend):
         self._apply_format()
         w, h = self._effective_size()
         self._cap.set_format(w, h, self.pixel_format)
+        # The driver clamps frame_rate to the max of the format active when
+        # the control was written, and keeps that clamped value after the ROI
+        # or binning changes. Re-send it so a smaller ROI can actually run faster.
+        self.set_fps(self.config.fps)
         if was_streaming:
             self._cap.start()
 
@@ -178,11 +182,20 @@ class V4l2Backend(CameraBackend):
         self._set_ctrl(self.CONTROL_NAMES["software_trigger"], 1)
 
     # --- helpers -----------------------------------------------------------
+    #: Largest frame the sensor sends with 2x2 binning on (half of 2464x2064,
+    #: rounded down to the 8-row step). Asking for more makes the capture
+    #: wait for rows that never arrive: measured, 1232x1040 binned gives no
+    #: frames at all while 1232x1032 streams.
+    BINNED_MAX = (1232, 1032)
+
     def _effective_size(self) -> tuple[int, int]:
-        # Request the ROI size as-is. Binning is applied via the 'binning_mode'
-        # control, and set_format() reads back the geometry the driver actually
-        # provides, so the grabber stays correct regardless.
-        return (self.config.roi.width, self.config.roi.height)
+        # ROI sizes are in output pixels. With 2x2 binning the output is half
+        # the sensor, so clamp to that instead of asking for rows that never come.
+        w, h = self.config.roi.width, self.config.roi.height
+        if self.config.binning > 1:
+            w = min(w, self.BINNED_MAX[0])
+            h = min(h, self.BINNED_MAX[1])
+        return (w, h)
 
     def _apply_format(self) -> None:
         w, h = self._effective_size()

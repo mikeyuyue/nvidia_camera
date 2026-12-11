@@ -121,9 +121,15 @@ class MainWindow(QMainWindow):
         was_running = self.capture.is_running
         if was_running:
             self.capture.stop()
-        fn()
+        try:
+            fn()
+        except Exception as exc:  # show it instead of silently dying
+            self._status.setText(f"Format change failed: {exc}")
         if was_running:
-            self.capture.start()
+            try:
+                self.capture.start()
+            except Exception as exc:
+                self._status.setText(f"Restart failed: {exc}")
 
     def _set_recording(self, on: bool, fmt: RecordFormat) -> None:
         if on:
