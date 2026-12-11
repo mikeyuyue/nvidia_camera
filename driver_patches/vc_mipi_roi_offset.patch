@@ -1,0 +1,33 @@
+--- a/src/driver/vc_mipi_core.c	2026-12-11 19:54:01.024063105 +0000
++++ b/src/driver/vc_mipi_core.c	2026-12-11 19:54:01.060044589 +0000
+@@ -1369,6 +1369,17 @@
+         return &ctrl->binnings[state->binning_mode];
+ }
+ 
++/* Runtime ROI offset (sensor pixels, before binning), added to the module's
++ * frame origin. Written via /sys/module/vc_mipi_core/parameters/roi_left|top
++ * and applied at the next stream start. Clamped so the window stays on the
++ * sensor. Default 0 keeps the stock top-left behaviour. */
++static uint roi_left;
++module_param(roi_left, uint, 0664);
++MODULE_PARM_DESC(roi_left, "ROI horizontal offset in sensor pixels (applied at stream start)");
++static uint roi_top;
++module_param(roi_top, uint, 0664);
++MODULE_PARM_DESC(roi_top, "ROI vertical offset in sensor pixels (applied at stream start)");
++
+ void vc_core_calculate_roi(struct vc_cam *cam, __u32 *left, __u32 *right, __u32 *width,
+         __u32 *top, __u32 *bottom, __u32 *height, __u32 *o_width, __u32 *o_height)
+ {
+@@ -1397,6 +1408,12 @@
+         *o_width = state->frame.width;
+         *o_height = state->frame.height;
+ 
++        /* Apply the runtime offset, clamped to the sensor area. */
++        if (*width <= ctrl->frame.width)
++                *left += min_t(__u32, roi_left & ~7u, ctrl->frame.width - *width);
++        if (*height <= ctrl->frame.height)
++                *top += min_t(__u32, roi_top & ~1u, ctrl->frame.height - *height);
++
+         if (ctrl->flags & FLAG_DOUBLE_HEIGHT) {
+                 *top *= 2;
+                 *height *= 2;

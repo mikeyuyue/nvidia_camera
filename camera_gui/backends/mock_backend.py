@@ -85,6 +85,8 @@ class MockBackend(CameraBackend):
         w = max(roi.width // b, 1)
 
         yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        xx += roi.x
+        yy += roi.y
         phase = self._frame_idx * 0.15
         # Drifting diagonal interference pattern + a moving bright blob.
         pattern = 0.5 + 0.5 * np.sin((xx + yy) * 0.08 + phase)
@@ -130,3 +132,7 @@ class MockBackend(CameraBackend):
 
     def software_trigger(self) -> None:
         self._sw_trigger.set()
+
+    @property
+    def roi_offset_supported(self) -> bool:
+        return True

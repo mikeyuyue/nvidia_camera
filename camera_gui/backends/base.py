@@ -73,6 +73,11 @@ class CameraBackend(abc.ABC):
     def software_trigger(self) -> None:
         """Emit a single software trigger. No-op for backends without support."""
 
+    @property
+    def roi_offset_supported(self) -> bool:
+        """True if set_roi() can actually move the window (honours x, y)."""
+        return False
+
     # --- context manager sugar --------------------------------------------
     def __enter__(self) -> "CameraBackend":
         self.open()

@@ -39,6 +39,8 @@ class ControlPanel(QWidget):
     recordToggled = Signal(bool, object)       # (on, RecordFormat)
     autoLevelsRequested = Signal()
     antialiasChanged = Signal(float)           # preview Gaussian sigma, px
+    roiPickToggled = Signal(bool)              # draw/move the ROI on the full frame
+    gridChanged = Signal(bool, int)            # (show, spacing in image px)
 
     def __init__(self, cfg: AppConfig, parent=None):
         super().__init__(parent)
@@ -110,13 +112,19 @@ class ControlPanel(QWidget):
         )
         roi_form.addRow("Binning", self.cb_binning)
 
+        # Pick mode: the view switches to the full sensor frame with a box you
+        # drag/resize; the fields follow the box. Apply (or un-toggling Pick)
+        # sends it to the camera and returns to the ROI view.
+        self.btn_pick = QPushButton("Pick ROI on live view")
+        self.btn_pick.setCheckable(True)
+        self.btn_pick.setToolTip(
+            "Shows the full sensor frame with a draggable, resizable ROI box. "
+            "Click Apply ROI when it is where you want it.")
+        self.btn_pick.toggled.connect(self._on_pick_toggled)
+        roi_form.addRow(self.btn_pick)
+
         self.btn_roi = QPushButton("Apply ROI")
-        self.btn_roi.clicked.connect(
-            lambda: self.roiApplied.emit(
-                self.sp_x.value(), self.sp_y.value(),
-                self.sp_w.value(), self.sp_h.value(),
-            )
-        )
+        self.btn_roi.clicked.connect(self._on_apply_roi)
         roi_form.addRow(self.btn_roi)
         root.addWidget(roi_box)
 
@@ -181,6 +189,21 @@ class ControlPanel(QWidget):
         aa_form.addRow("Anti-alias σ", self.sp_aa)
         root.addLayout(aa_form)
 
+        grid_row = QHBoxLayout()
+        self.chk_grid = QCheckBox("Grid")
+        self.sp_grid = QSpinBox()
+        self.sp_grid.setRange(8, 1024)
+        self.sp_grid.setSingleStep(8)
+        self.sp_grid.setValue(cfg.grid_spacing)
+        self.sp_grid.setSuffix(" px")
+        self.sp_grid.setToolTip("Grid spacing in image pixels; the red cross marks the centre")
+        self.chk_grid.setChecked(cfg.grid)
+        self.chk_grid.toggled.connect(self._emit_grid)
+        self.sp_grid.valueChanged.connect(self._emit_grid)
+        grid_row.addWidget(self.chk_grid)
+        grid_row.addWidget(self.sp_grid)
+        root.addLayout(grid_row)
+
         root.addStretch(1)
 
     # --- helpers -----------------------------------------------------------
@@ -191,6 +214,31 @@ class ControlPanel(QWidget):
         s.setSingleStep(step)
         s.setValue(val)
         return s
+
+    def roi_values(self) -> tuple[int, int, int, int]:
+        return (self.sp_x.value(), self.sp_y.value(),
+                self.sp_w.value(), self.sp_h.value())
+
+    def set_roi_fields(self, x: int, y: int, w: int, h: int) -> None:
+        """Update the ROI spinboxes without emitting anything."""
+        for sp, v in ((self.sp_x, x), (self.sp_y, y), (self.sp_w, w), (self.sp_h, h)):
+            sp.blockSignals(True)
+            sp.setValue(int(v))
+            sp.blockSignals(False)
+
+    def _on_pick_toggled(self, on: bool) -> None:
+        self.btn_pick.setText("Picking… (Apply ROI to finish)" if on else "Pick ROI on live view")
+        self.cb_binning.setEnabled(not on)      # full-frame size depends on it
+        self.roiPickToggled.emit(on)
+
+    def _on_apply_roi(self) -> None:
+        if self.btn_pick.isChecked():
+            self.btn_pick.setChecked(False)     # leaving pick mode applies it
+        else:
+            self.roiApplied.emit(*self.roi_values())
+
+    def _emit_grid(self, *_):
+        self.gridChanged.emit(self.chk_grid.isChecked(), self.sp_grid.value())
 
     def _on_stream_toggled(self, on: bool) -> None:
         self.btn_stream.setText("Stop streaming" if on else "Start streaming")

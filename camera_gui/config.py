@@ -56,6 +56,8 @@ class AppConfig:
                                    # "Bayer", treated as raw mono)
     display_fps: int = 30          # decimated preview rate; capture runs full rate
     preview_aa_sigma: float = 1.0  # preview Gaussian low-pass (px); 0 = off
+    grid: bool = False             # grid overlay on the live view
+    grid_spacing: int = 64         # grid spacing, image pixels
     ring_size: int = 256           # frames kept in the in-memory ring buffer
     record_dir: str = "recordings"
     camera: CameraConfig = field(default_factory=CameraConfig)

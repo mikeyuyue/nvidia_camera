@@ -19,6 +19,7 @@ mock backend usable) on a machine without it.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import time
@@ -72,6 +73,7 @@ class V4l2Backend(CameraBackend):
 
         # Set the format on both the device (v4l2-ctl, so control ranges like
         # frame_rate are recomputed for the ROI) and our capture fd.
+        self._apply_offset()
         self._apply_format()
         w, h = self._effective_size()
         self._cap.set_format(w, h, self.pixel_format)
@@ -149,11 +151,13 @@ class V4l2Backend(CameraBackend):
         it's running. The caller may already have stopped it (the UI pauses
         capture around format changes); this is safe either way."""
         if self._cap is None:
+            self._apply_offset()
             self._apply_format()
             return
         was_streaming = self._cap.streaming
         if was_streaming:
             self._cap.stop()
+        self._apply_offset()
         self._apply_format()
         w, h = self._effective_size()
         self._cap.set_format(w, h, self.pixel_format)
@@ -196,6 +200,32 @@ class V4l2Backend(CameraBackend):
             w = min(w, self.BINNED_MAX[0])
             h = min(h, self.BINNED_MAX[1])
         return (w, h)
+
+    #: Module parameters added by driver_patches/vc_mipi_roi_offset.patch. The
+    #: stock VC driver has no way to move the ROI at runtime: the window is
+    #: always at the sensor's top-left (FRAME(0, 0, ...) for the IMX568).
+    #: Values are sensor pixels (before binning), read at stream start.
+    OFFSET_PARAMS = ("/sys/module/vc_mipi_core/parameters/roi_left",
+                     "/sys/module/vc_mipi_core/parameters/roi_top")
+
+    @property
+    def roi_offset_supported(self) -> bool:
+        return all(os.path.exists(p) for p in self.OFFSET_PARAMS)
+
+    def _apply_offset(self) -> None:
+        if not self.roi_offset_supported:
+            return
+        b = 2 if self.config.binning > 1 else 1
+        for path, val in zip(self.OFFSET_PARAMS,
+                             (self.config.roi.x * b, self.config.roi.y * b)):
+            try:
+                with open(path, "w") as f:
+                    f.write(str(int(val)))
+            except PermissionError:
+                # Root-owned sysfs file: allow with a sudoers NOPASSWD rule
+                # for tee (see driver_patches/README.md).
+                subprocess.run(["sudo", "-n", "tee", path], input=str(int(val)),
+                               text=True, capture_output=True, timeout=2.0)
 
     def _apply_format(self) -> None:
         w, h = self._effective_size()
