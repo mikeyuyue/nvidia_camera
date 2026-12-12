@@ -190,7 +190,8 @@ class MainWindow(QMainWindow):
         w = int(min(max(round(w / wstep) * wstep, wmin), fw // wstep * wstep))
         h = int(min(max(round(h / hstep) * hstep, hmin), fh // hstep * hstep))
         x = int(min(max(round(x / 8) * 8, 0), (fw - w) // 8 * 8))
-        y = int(min(max(round(y / 2) * 2, 0), fh - h))
+        # Measured: the sensor moves the window in 8-row steps (1500 -> 1496).
+        y = int(min(max(round(y / 8) * 8, 0), (fh - h) // 8 * 8))
         return x, y, w, h
 
     def _set_pick_mode(self, on: bool) -> None:
